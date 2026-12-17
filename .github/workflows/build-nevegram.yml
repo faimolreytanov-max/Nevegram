@@ -93,7 +93,11 @@ jobs:
       - name: Build NeveGram release APK
         working-directory: Telegram-FOSS
         run: |
-          sed -i 's/ -XX:MaxPermSize=4096m//' gradle.properties
+          sed -i 's/ -XX:MaxPermSize=[^ ]*//' gradle.properties
+          if grep -q 'MaxPermSize' gradle.properties; then
+            echo '::error::Unsupported MaxPermSize option remains in gradle.properties.'
+            exit 1
+          fi
           chmod +x gradlew
           ./gradlew --no-daemon assembleAfatRelease
 
