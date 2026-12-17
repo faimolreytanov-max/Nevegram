@@ -1,0 +1,103 @@
+name: Build NeveGram APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Telegram-FOSS branch or tag"
+        required: true
+        default: "master"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nevegram-android-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout NeveGram build scripts
+        uses: actions/checkout@v4
+
+      - name: Check Telegram API credentials
+        shell: bash
+        env:
+          APP_ID: ${{ secrets.TELEGRAM_API_ID }}
+          APP_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          if [[ -z "$APP_ID" || -z "$APP_HASH" ]]; then
+            echo "::error::Add repository secrets TELEGRAM_API_ID and TELEGRAM_API_HASH before running the build."
+            exit 1
+          fi
+
+      - name: Install system build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build yasm patch python3
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android toolchains
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-33" "build-tools;33.0.0" "cmake;3.10.2" "ndk;21.4.7075529"
+
+      - name: Download Telegram-FOSS with all submodules
+        env:
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          git clone --depth 1 --branch "$SOURCE_REF" --recurse-submodules --shallow-submodules \
+            https://github.com/Telegram-FOSS-Team/Telegram-FOSS.git Telegram-FOSS
+
+      - name: Apply NeveGram branding
+        run: |
+          python3 scripts/brand-source.py Telegram-FOSS
+          mkdir -p Telegram-FOSS
+          printf 'APP_ID = %s\nAPP_HASH = %s\n' \
+            "${{ secrets.TELEGRAM_API_ID }}" "${{ secrets.TELEGRAM_API_HASH }}" > Telegram-FOSS/API_KEYS
+
+      - name: Build native libraries
+        working-directory: Telegram-FOSS/TMessagesProj/jni
+        env:
+          NDK: ${{ env.ANDROID_SDK_ROOT }}/ndk/21.4.7075529
+        run: |
+          export NINJA_PATH="$(command -v ninja)"
+          ./build_libvpx_clang.sh
+          ./build_ffmpeg_clang.sh
+          ./patch_ffmpeg.sh
+          ./patch_boringssl.sh
+          ./build_boringssl.sh
+
+      - name: Build NeveGram release APK
+        working-directory: Telegram-FOSS
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleAfatRelease
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeveGram-APK
+          path: |
+            Telegram-FOSS/**/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
