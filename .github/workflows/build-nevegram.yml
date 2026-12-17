@@ -101,6 +101,33 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleAfatRelease
 
+      - name: Sign NeveGram APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find Telegram-FOSS/TMessagesProj_App/build/outputs/apk/afat/release -maxdepth 1 -name '*.apk' -print -quit)"
+          if [[ -z "$APK" ]]; then
+            echo "::error::Release APK was not found."
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/nevegram-release.jks"
+          ALIGNED_APK="$RUNNER_TEMP/nevegram-aligned.apk"
+          SIGNED_APK="$RUNNER_TEMP/nevegram-signed.apk"
+          STORE_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -v \\
+            -keystore "$KEYSTORE" -storetype JKS \\
+            -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" \\
+            -alias nevegram -keyalg RSA -keysize 2048 -validity 10000 \\
+            -dname "CN=NeveGram, OU=Android, O=NeveGram, C=US"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/33.0.0"
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS/apksigner" sign \\
+            --ks "$KEYSTORE" --ks-key-alias nevegram \\
+            --ks-pass "pass:$STORE_PASSWORD" --key-pass "pass:$STORE_PASSWORD" \\
+            --out "$SIGNED_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$SIGNED_APK"
+          cp "$SIGNED_APK" "$APK"
+
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
