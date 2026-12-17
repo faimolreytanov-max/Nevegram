@@ -77,9 +77,8 @@ jobs:
 
       - name: Build native libraries
         working-directory: Telegram-FOSS/TMessagesProj/jni
-        env:
-          NDK: ${{ env.ANDROID_SDK_ROOT }}/ndk/21.4.7075529
         run: |
+          export NDK="$ANDROID_HOME/ndk/21.4.7075529"
           export NINJA_PATH="$(command -v ninja)"
           ./build_libvpx_clang.sh
           ./build_ffmpeg_clang.sh
