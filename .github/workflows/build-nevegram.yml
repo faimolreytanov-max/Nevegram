@@ -68,7 +68,7 @@ jobs:
 
       - name: Download Telegram-FOSS with all submodules
         env:
-          SOURCE_REF: ${{ inputs.source_ref }}
+          SOURCE_REF: ${{ inputs.source_ref || 'master' }}
         run: |
           git clone --depth 1 --branch "$SOURCE_REF" --recurse-submodules --shallow-submodules \
             https://github.com/Telegram-FOSS-Team/Telegram-FOSS.git Telegram-FOSS
