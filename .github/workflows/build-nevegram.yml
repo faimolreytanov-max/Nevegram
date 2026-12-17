@@ -74,7 +74,7 @@ jobs:
           APP_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
           python3 scripts/brand-source.py Telegram-FOSS
-          printf 'APP_ID = %s\\nAPP_HASH = %s\\n' "$APP_ID" "$APP_HASH" > Telegram-FOSS/API_KEYS
+          printf 'APP_ID = %s\nAPP_HASH = %s\n' "$APP_ID" "$APP_HASH" > Telegram-FOSS/API_KEYS
 
       - name: Build native libraries
         working-directory: Telegram-FOSS/TMessagesProj/jni
