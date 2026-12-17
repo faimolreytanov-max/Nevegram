@@ -61,8 +61,8 @@ jobs:
 
       - name: Install Android toolchains
         run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platforms;android-33" "build-tools;33.0.0" "cmake;3.10.2" "ndk;21.4.7075529"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-33" "build-tools;33.0.0" "cmake;3.22.1" "ndk;21.4.7075529"
 
       - name: Download Telegram-FOSS with all submodules
         env:
