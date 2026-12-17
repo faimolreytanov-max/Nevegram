@@ -1,6 +1,8 @@
 name: Build NeveGram APK
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       source_ref:
@@ -114,7 +116,7 @@ jobs:
           ALIGNED_APK="$RUNNER_TEMP/nevegram-aligned.apk"
           SIGNED_APK="$RUNNER_TEMP/nevegram-signed.apk"
           STORE_PASSWORD="$(openssl rand -hex 24)"
-          keytool -genkeypair -v \\
+          keytool -genkeypair -noprompt -v \\
             -keystore "$KEYSTORE" -storetype JKS \\
             -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" \\
             -alias nevegram -keyalg RSA -keysize 2048 -validity 10000 \\
