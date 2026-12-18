@@ -81,6 +81,10 @@ jobs:
           python3 scripts/brand-source.py Telegram-FOSS assets/nevegram-icon.jpg
           printf 'APP_ID = %s\nAPP_HASH = %s\n' "$APP_ID" "$APP_HASH" > Telegram-FOSS/API_KEYS
 
+      - name: Integrate NeveGram modules and plugins
+        run: |
+          python3 scripts/integrate-nevegram-kit.py Telegram-FOSS
+
       - name: Build native libraries
         working-directory: Telegram-FOSS/TMessagesProj/jni
         run: |
