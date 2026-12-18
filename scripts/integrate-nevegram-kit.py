@@ -184,76 +184,145 @@ public class NeveGramPluginCenterActivity extends Activity {
 
 HUB_ACTIVITY = r'''package org.telegram.ui.mod;
 
-import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
+import android.graphics.Color;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
-public class NeveGramHubActivity extends Activity {
-    private LinearLayout root;
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.HeaderCell;
+import org.telegram.ui.Cells.TextSettingsCell;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.ThemeActivity;
+import org.telegram.ui.PrivacySettingsActivity;
+import org.telegram.ui.ProxySettingsActivity;
+
+import java.util.ArrayList;
+
+public class NeveGramHubActivity extends BaseFragment {
+    private RecyclerListView listView;
+    private final ArrayList<Row> rows = new ArrayList<>();
+
+    private static class Row {
+        final String title;
+        final boolean header;
+        final int action;
+        Row(String title, boolean header, int action) {
+            this.title = title;
+            this.header = header;
+            this.action = action;
+        }
+    }
 
     @Override
-    protected void onCreate(Bundle state) {
-        super.onCreate(state);
-        ScrollView scroll = new ScrollView(this);
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(18);
-        root.setPadding(pad, pad, pad, pad);
-        scroll.addView(root);
-        setContentView(scroll);
+    public View createView(Context context) {
+        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setAllowOverlayTitle(true);
+        actionBar.setTitle("NeveGram");
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == -1) finishFragment();
+            }
+        });
 
-        TextView title = new TextView(this);
-        title.setText("NeveGram");
-        title.setTextSize(26);
-        title.setTextColor(0xff202124);
-        root.addView(title);
+        rows.clear();
+        addHeader("Приватность");
+        addRow("Настройки приватности Telegram", 1);
+        addHeader("Внешний вид");
+        addRow("Темы и оформление", 2);
+        addHeader("Подключение");
+        addRow("Прокси", 3);
+        addHeader("Дополнительно");
+        addRow("Центр плагинов", 4);
+        addRow("История сообщений", 0);
+        addRow("Скрытые чаты", 0);
+        addRow("Профиль и значки", 0);
+        addRow("Расшифровка аудио и видео", 0);
+        addRow("Размеры текста и стикеров", 0);
+        addRow("Имя устройства и клиента", 0);
+        addRow("Локальное оформление Premium", 0);
 
-        TextView subtitle = new TextView(this);
-        subtitle.setText("Центр дополнительных функций и настроек клиента");
-        subtitle.setTextSize(14);
-        subtitle.setPadding(0, dp(4), 0, dp(18));
-        root.addView(subtitle);
-
-        section("Приватность", "Режим призрака, управление отображением статуса и прочтения. Доступность зависит от ограничений Telegram.");
-        section("Сообщения", "Локальная история изменений, сохранение уже полученных медиа и доступные локально копии сообщений.");
-        section("Скрытые чаты", "Дополнительное скрытие и защита локального доступа к чатам.");
-        section("Темы и оформление", "Тёмная и светлая темы, собственные цвета, фоны, прозрачность, шрифты и сохранённые наборы оформления.");
-        section("Плагины", "Каталог плагинов, импорт манифестов из файлов телефона, проверка совместимости и разрешений.");
-        Button plugins = new Button(this);
-        plugins.setText("Открыть Plugin Center");
-        plugins.setOnClickListener(v -> startActivity(new Intent(this, NeveGramPluginCenterActivity.class)));
-        root.addView(plugins);
-
-        section("Профиль и значки", "Локальные значки профиля и дополнительные элементы оформления. Это не выдаёт настоящие Telegram-подарки или Premium.");
-        section("Прокси", "Управление сохранёнными прокси и быстрый выбор подключения.");
-        section("Аудио и видео", "Расшифровка речи в текст там, где поддерживается выбранный способ обработки.");
-        section("Размеры и интерфейс", "Размер текста, стикеров и другие параметры отображения.");
-        section("Имя устройства и клиента", "Настройка названия клиента и модели устройства, передаваемых в сведениях о сеансе, в пределах разрешённых Telegram API.");
-        section("Локальная Premium-стилизация", "Дополнительные элементы интерфейса без подмены реального статуса Premium.");
+        FrameLayout frame = new FrameLayout(context);
+        frame.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        listView = new RecyclerListView(context);
+        listView.setLayoutManager(new LinearLayoutManager(context));
+        listView.setVerticalScrollBarEnabled(false);
+        listView.setAdapter(new HubAdapter(context));
+        frame.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        listView.setOnItemClickListener((view, position) -> {
+            if (position < 0 || position >= rows.size()) return;
+            Row row = rows.get(position);
+            if (row.header) return;
+            if (row.action == 1) {
+                presentFragment(new PrivacySettingsActivity());
+            } else if (row.action == 2) {
+                presentFragment(new ThemeActivity(0));
+            } else if (row.action == 3) {
+                presentFragment(new ProxySettingsActivity());
+            } else if (row.action == 4) {
+                Intent intent = new Intent(getParentActivity(), NeveGramPluginCenterActivity.class);
+                getParentActivity().startActivity(intent);
+            } else {
+                org.telegram.ui.ActionBar.AlertDialog.Builder builder =
+                    new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
+                builder.setTitle(row.title);
+                builder.setMessage("Этот модуль ещё не подключён к механизмам Telegram. Здесь не будет фиктивного переключателя — функция появится после полноценной интеграции и проверки.");
+                builder.setPositiveButton(LocaleController.getString("OK"), null);
+                showDialog(builder.create());
+            }
+        });
+        fragmentView = frame;
+        return fragmentView;
     }
 
-    private void section(String heading, String description) {
-        TextView title = new TextView(this);
-        title.setText(heading);
-        title.setTextSize(18);
-        title.setTextColor(0xff202124);
-        title.setPadding(0, dp(14), 0, dp(3));
-        root.addView(title);
+    private void addHeader(String title) { rows.add(new Row(title, true, 0)); }
+    private void addRow(String title, int action) { rows.add(new Row(title, false, action)); }
 
-        TextView body = new TextView(this);
-        body.setText(description);
-        body.setTextSize(14);
-        body.setPadding(0, 0, 0, dp(6));
-        root.addView(body);
-    }
+    private class HubAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+        private final Context context;
+        HubAdapter(Context context) { this.context = context; }
 
-    private int dp(float value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+        @Override
+        public int getItemViewType(int position) { return rows.get(position).header ? 0 : 1; }
+
+        @NonNull
+        @Override
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
+            View view;
+            if (type == 0) {
+                view = new HeaderCell(context);
+                view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            } else {
+                view = new TextSettingsCell(context);
+                view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            }
+            return new RecyclerListView.Holder(view);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+            Row row = rows.get(position);
+            if (row.header) {
+                ((HeaderCell) holder.itemView).setText(row.title);
+            } else {
+                ((TextSettingsCell) holder.itemView).setText(row.title, true);
+            }
+        }
+
+        @Override
+        public int getItemCount() { return rows.size(); }
     }
 }
 '''
@@ -334,21 +403,26 @@ def main() -> int:
     drawer_source = drawer.read_text(encoding="utf-8")
     drawer_source = patch_once(
         drawer_source,
-        "import android.content.Context;",
-        "import android.content.Context;\nimport android.content.Intent;",
-        "DrawerLayoutAdapter Intent import"
-    )
-    drawer_source = patch_once(
-        drawer_source,
         '        items.add(new Item(8, LocaleController.getString("Settings", R.string.Settings), settingsIcon));',
         '''        items.add(new Item(8, LocaleController.getString("Settings", R.string.Settings), settingsIcon));
-        items.add(new Item(90, "NeveGram", settingsIcon).onClick(v -> {
-            Intent intent = new Intent(mContext, org.telegram.ui.mod.NeveGramHubActivity.class);
-            mContext.startActivity(intent);
-        }));''',
-        "drawer Plugin Center entry"
+        items.add(new Item(90, "NeveGram", settingsIcon));''',
+        "native NeveGram drawer entry"
     )
     drawer.write_text(drawer_source, encoding="utf-8")
+
+    launch = java_root / "org/telegram/ui/LaunchActivity.java"
+    launch_source = launch.read_text(encoding="utf-8")
+    launch_source = patch_once(
+        launch_source,
+        '                } else if (id == 8) {\n                    openSettings(false);',
+        '''                } else if (id == 90) {
+                    presentFragment(new org.telegram.ui.mod.NeveGramHubActivity());
+                    drawerLayoutContainer.closeDrawer(false);
+                } else if (id == 8) {
+                    openSettings(false);''',
+        "LaunchActivity NeveGram navigation"
+    )
+    launch.write_text(launch_source, encoding="utf-8")
 
     manifest_source = manifest.read_text(encoding="utf-8")
     activity_tag = '''        <activity
@@ -373,7 +447,7 @@ def main() -> int:
 
     print(f"Copied {copied} NeveGram Java module files.")
     print("Initialized HistoryStore and bundled PluginManager.")
-    print("Added NeveGram hub to the navigation drawer and registered the hub and Plugin Center Activities.")
+    print("Added a Telegram-native NeveGram settings screen to the navigation drawer; existing Telegram privacy, theme and proxy pages are linked. Plugin Center remains a separate Activity.")
     print("Plugin Center imports validated JSON manifests only; it does not execute APK/DEX/JAR code.")
     return 0
 
