@@ -362,7 +362,7 @@ def main() -> int:
             android:theme="@style/Theme.TMessages" />'''
         if manifest_source.count("</application>") != 1:
             raise SystemExit("Could not safely locate AndroidManifest application closing tag for NeveGram hub.")
-        manifest_source = manifest_source.replace("</application>", hub_tag + "\\n    </application>", 1)
+        manifest_source = manifest_source.replace("</application>", hub_tag + "\n    </application>", 1)
         manifest.write_text(manifest_source, encoding="utf-8")
 
     if "org.telegram.ui.mod.NeveGramPluginCenterActivity" not in manifest_source:
