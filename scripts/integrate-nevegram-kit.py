@@ -303,7 +303,7 @@ public class NeveGramHubActivity extends BaseFragment {
 
         rows.clear();
         addHeader("Приватность");
-        addRow("Настройки приватности Telegram", 1);
+        addRow("Режим призрака и настройки NeveGram", 1);
         addHeader("Внешний вид");
         addRow("Темы и оформление", 2);
         addHeader("Подключение");
@@ -329,10 +329,8 @@ public class NeveGramHubActivity extends BaseFragment {
             if (position < 0 || position >= rows.size()) return;
             Row row = rows.get(position);
             if (row.header) return;
-            if (row.action == 1) {
-                presentFragment(new PrivacySettingsActivity());
-            } else if (row.action == 2) {
-                presentFragment(new ThemeActivity(0));
+            if (row.action == 1 || row.action == 2) {
+                presentFragment(new org.telegram.ui.mod.ModSettingsActivity());
             } else if (row.action == 3) {
                 presentFragment(new ProxySettingsActivity());
             } else if (row.action == 4) {
@@ -439,6 +437,39 @@ def main() -> int:
     if missing:
         raise SystemExit("Required NeveGram modules were not copied: " + ", ".join(missing))
 
+    # Wire NeveGram behavior into the Telegram-FOSS request/send pipeline.
+    ghost = java_root / "org/telegram/messenger/mod/GhostMode.java"
+    ghost_source = ghost.read_text(encoding="utf-8")
+    ghost_source = patch_once(ghost_source,
+        "    private static final ThreadLocal<Boolean> bypass = new ThreadLocal<>();",
+        "    private static final java.util.Set<TLObject> bypass = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());",
+        "GhostMode one-shot bypass storage")
+    ghost_source = patch_once(ghost_source,
+        "        if (request == null || Boolean.TRUE.equals(bypass.get())) {\n            return false;\n        }",
+        "        if (request == null) {\n            return false;\n        }\n        synchronized (bypass) {\n            if (bypass.remove(request)) return false;\n        }",
+        "GhostMode bypass check")
+    ghost_source = patch_once(ghost_source,
+        "        bypass.set(Boolean.TRUE);\n        try {\n            ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> { });\n        } finally {\n            bypass.remove();\n        }",
+        "        synchronized (bypass) { bypass.add(request); }\n        ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> { });",
+        "GhostMode delayed read flush")
+    ghost.write_text(ghost_source, encoding="utf-8")
+
+    connections = java_root / "org/telegram/tgnet/ConnectionsManager.java"
+    connections_source = connections.read_text(encoding="utf-8")
+    connections_source = patch_once(connections_source,
+        "    private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {",
+        "    private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {\n        if (org.telegram.messenger.mod.GhostMode.shouldBlock(object)) return;",
+        "ConnectionsManager request interception")
+    connections.write_text(connections_source, encoding="utf-8")
+
+    send_helper = java_root / "org/telegram/messenger/SendMessagesHelper.java"
+    send_source = send_helper.read_text(encoding="utf-8")
+    send_source = patch_once(send_source,
+        "        long peer = sendMessageParams.peer;",
+        "        long peer = sendMessageParams.peer;\n        org.telegram.messenger.mod.GhostMode.flush(currentAccount, peer);",
+        "SendMessagesHelper delayed read flush")
+    send_helper.write_text(send_source, encoding="utf-8")
+
     source = app_loader.read_text(encoding="utf-8")
     marker = "org.telegram.messenger.mod.plugins.PluginManager.init();"
     if marker not in source:
@@ -502,6 +533,7 @@ def main() -> int:
 
     print(f"Copied {copied} NeveGram Java module files.")
     print("Initialized HistoryStore and bundled PluginManager.")
+    print("Connected GhostMode request filtering and delayed-read flush hooks.")
     print("Added a Telegram-native NeveGram settings screen to the navigation drawer; existing Telegram privacy, theme and proxy pages are linked. Plugin Center remains a separate Activity.")
     print("Plugin Center imports validated JSON manifests only; it does not execute APK/DEX/JAR code.")
     return 0
