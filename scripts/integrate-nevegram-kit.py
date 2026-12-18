@@ -429,7 +429,8 @@ def main() -> int:
             android:name="org.telegram.ui.mod.NeveGramPluginCenterActivity"
             android:exported="false"
             android:theme="@style/Theme.TMessages" />'''
-    # NeveGramHubActivity is a Telegram BaseFragment, not an Android Activity.\n    if "org.telegram.ui.mod.NeveGramPluginCenterActivity" not in manifest_source:
+    # NeveGramHubActivity is a Telegram BaseFragment, not an Android Activity.
+    if "org.telegram.ui.mod.NeveGramPluginCenterActivity" not in manifest_source:
         if manifest_source.count("</application>") != 1:
             raise SystemExit("Could not safely locate AndroidManifest application closing tag.")
         manifest_source = manifest_source.replace("</application>", activity_tag + "\n    </application>", 1)
