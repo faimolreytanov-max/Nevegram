@@ -181,6 +181,83 @@ public class NeveGramPluginCenterActivity extends Activity {
 }
 '''
 
+
+HUB_ACTIVITY = r'''package org.telegram.ui.mod;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+public class NeveGramHubActivity extends Activity {
+    private LinearLayout root;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        ScrollView scroll = new ScrollView(this);
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(18);
+        root.setPadding(pad, pad, pad, pad);
+        scroll.addView(root);
+        setContentView(scroll);
+
+        TextView title = new TextView(this);
+        title.setText("NeveGram");
+        title.setTextSize(26);
+        title.setTextColor(0xff202124);
+        root.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Центр дополнительных функций и настроек клиента");
+        subtitle.setTextSize(14);
+        subtitle.setPadding(0, dp(4), 0, dp(18));
+        root.addView(subtitle);
+
+        section("Приватность", "Режим призрака, управление отображением статуса и прочтения. Доступность зависит от ограничений Telegram.");
+        section("Сообщения", "Локальная история изменений, сохранение уже полученных медиа и доступные локально копии сообщений.");
+        section("Скрытые чаты", "Дополнительное скрытие и защита локального доступа к чатам.");
+        section("Темы и оформление", "Тёмная и светлая темы, собственные цвета, фоны, прозрачность, шрифты и сохранённые наборы оформления.");
+        section("Плагины", "Каталог плагинов, импорт манифестов из файлов телефона, проверка совместимости и разрешений.");
+        Button plugins = new Button(this);
+        plugins.setText("Открыть Plugin Center");
+        plugins.setOnClickListener(v -> startActivity(new Intent(this, NeveGramPluginCenterActivity.class)));
+        root.addView(plugins);
+
+        section("Профиль и значки", "Локальные значки профиля и дополнительные элементы оформления. Это не выдаёт настоящие Telegram-подарки или Premium.");
+        section("Прокси", "Управление сохранёнными прокси и быстрый выбор подключения.");
+        section("Аудио и видео", "Расшифровка речи в текст там, где поддерживается выбранный способ обработки.");
+        section("Размеры и интерфейс", "Размер текста, стикеров и другие параметры отображения.");
+        section("Имя устройства и клиента", "Настройка названия клиента и модели устройства, передаваемых в сведениях о сеансе, в пределах разрешённых Telegram API.");
+        section("Локальная Premium-стилизация", "Дополнительные элементы интерфейса без подмены реального статуса Premium.");
+    }
+
+    private void section(String heading, String description) {
+        TextView title = new TextView(this);
+        title.setText(heading);
+        title.setTextSize(18);
+        title.setTextColor(0xff202124);
+        title.setPadding(0, dp(14), 0, dp(3));
+        root.addView(title);
+
+        TextView body = new TextView(this);
+        body.setText(description);
+        body.setTextSize(14);
+        body.setPadding(0, 0, 0, dp(6));
+        root.addView(body);
+    }
+
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+}
+'''
+
 def patch_once(source: str, old: str, new: str, label: str) -> str:
     if new in source:
         return source
@@ -251,6 +328,9 @@ def main() -> int:
     center.parent.mkdir(parents=True, exist_ok=True)
     center.write_text(PLUGIN_CENTER, encoding="utf-8")
 
+    hub = java_root / "org/telegram/ui/mod/NeveGramHubActivity.java"
+    hub.write_text(HUB_ACTIVITY, encoding="utf-8")
+
     drawer_source = drawer.read_text(encoding="utf-8")
     drawer_source = patch_once(
         drawer_source,
@@ -262,8 +342,8 @@ def main() -> int:
         drawer_source,
         '        items.add(new Item(8, LocaleController.getString("Settings", R.string.Settings), settingsIcon));',
         '''        items.add(new Item(8, LocaleController.getString("Settings", R.string.Settings), settingsIcon));
-        items.add(new Item(90, "NeveGram Plugin Center", settingsIcon).onClick(v -> {
-            Intent intent = new Intent(mContext, org.telegram.ui.mod.NeveGramPluginCenterActivity.class);
+        items.add(new Item(90, "NeveGram", settingsIcon).onClick(v -> {
+            Intent intent = new Intent(mContext, org.telegram.ui.mod.NeveGramHubActivity.class);
             mContext.startActivity(intent);
         }));''',
         "drawer Plugin Center entry"
@@ -275,6 +355,16 @@ def main() -> int:
             android:name="org.telegram.ui.mod.NeveGramPluginCenterActivity"
             android:exported="false"
             android:theme="@style/Theme.TMessages" />'''
+    if "org.telegram.ui.mod.NeveGramHubActivity" not in manifest_source:
+        hub_tag = '''        <activity
+            android:name="org.telegram.ui.mod.NeveGramHubActivity"
+            android:exported="false"
+            android:theme="@style/Theme.TMessages" />'''
+        if manifest_source.count("</application>") != 1:
+            raise SystemExit("Could not safely locate AndroidManifest application closing tag for NeveGram hub.")
+        manifest_source = manifest_source.replace("</application>", hub_tag + "\\n    </application>", 1)
+        manifest.write_text(manifest_source, encoding="utf-8")
+
     if "org.telegram.ui.mod.NeveGramPluginCenterActivity" not in manifest_source:
         if manifest_source.count("</application>") != 1:
             raise SystemExit("Could not safely locate AndroidManifest application closing tag.")
@@ -283,7 +373,7 @@ def main() -> int:
 
     print(f"Copied {copied} NeveGram Java module files.")
     print("Initialized HistoryStore and bundled PluginManager.")
-    print("Added NeveGram Plugin Center to the navigation drawer and registered its Activity.")
+    print("Added NeveGram hub to the navigation drawer and registered the hub and Plugin Center Activities.")
     print("Plugin Center imports validated JSON manifests only; it does not execute APK/DEX/JAR code.")
     return 0
 
