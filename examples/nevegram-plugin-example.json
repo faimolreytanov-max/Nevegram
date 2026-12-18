@@ -1,0 +1,25 @@
+{
+  "id": "nevegram.example.tools",
+  "name": "NeveGram — пример плагина",
+  "version": "1.0.0",
+  "description": "Демонстрация безопасных действий плагинов.",
+  "permissions": [],
+  "actions": [
+    {
+      "type": "show_message",
+      "label": "Показать сообщение",
+      "value": "Плагин успешно запущен внутри NeveGram."
+    },
+    {
+      "type": "copy_text",
+      "label": "Скопировать текст",
+      "value": "Привет из NeveGram!"
+    },
+    {
+      "type": "toggle_setting",
+      "label": "Переключить тестовую настройку",
+      "key": "example.enabled",
+      "value": ""
+    }
+  ]
+}
