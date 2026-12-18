@@ -313,7 +313,6 @@ public class NeveGramHubActivity extends BaseFragment {
         addRow("История сообщений", 0);
         addRow("Скрытые чаты", 0);
         addRow("Профиль и значки", 0);
-        addRow("Расшифровка аудио и видео", 0);
         addRow("Размеры текста и стикеров", 0);
         addRow("Имя устройства и клиента", 0);
         addRow("Локальное оформление Premium", 0);
