@@ -20,7 +20,7 @@ def main() -> int:
     if not archive.is_file():
         raise SystemExit(f"NeveGram module archive not found: {archive}")
 
-    prefix = PurePosixPath("nevegram-kit/android/org")
+    prefix = PurePosixPath("nevegram-kit/android")
     copied = 0
     with zipfile.ZipFile(archive) as zf:
         for info in zf.infolist():
