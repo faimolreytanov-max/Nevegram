@@ -7,6 +7,10 @@ import zipfile
 PLUGIN_CENTER = r'''package org.telegram.ui.mod;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.SharedPreferences;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -124,7 +128,56 @@ public class NeveGramPluginCenterActivity extends Activity {
                 if (!permission.matches("[a-zA-Z0-9._-]{1,64}")) throw new IllegalArgumentException("Некорректное разрешение");
             }
         }
-        // Only declarative metadata is imported. No code, scripts, classes or APKs are loaded.
+        JSONArray actions = json.optJSONArray("actions");
+        if (actions != null) {
+            if (actions.length() > 10) throw new IllegalArgumentException("Слишком много действий");
+            for (int i = 0; i < actions.length(); i++) {
+                JSONObject action = actions.optJSONObject(i);
+                if (action == null) throw new IllegalArgumentException("Действие должно быть объектом");
+                String type = action.optString("type", "");
+                String label = action.optString("label", "");
+                if (!label.matches(".{1,48}")) throw new IllegalArgumentException("Некорректное название действия");
+                if (!type.equals("show_message") && !type.equals("copy_text") &&
+                    !type.equals("open_https") && !type.equals("toggle_setting")) {
+                    throw new IllegalArgumentException("Неподдерживаемый тип действия: " + type);
+                }
+                String value = action.optString("value", "");
+                if (value.length() > 2048) throw new IllegalArgumentException("Слишком длинное значение действия");
+                if (type.equals("toggle_setting") && !action.optString("key", "").matches("[A-Za-z0-9._-]{1,48}")) {
+                    throw new IllegalArgumentException("Некорректный ключ настройки");
+                }
+            }
+        }
+        // Only declarative actions from the built-in allowlist are executed. No APK/DEX/JAR or arbitrary code is loaded.
+    }
+
+    private void runPluginAction(JSONObject action) {
+        String type = action.optString("type", "");
+        String value = action.optString("value", "");
+        try {
+            if ("show_message".equals(type)) {
+                new AlertDialog.Builder(this).setTitle(action.optString("label", "Плагин"))
+                    .setMessage(value).setPositiveButton("OK", null).show();
+            } else if ("copy_text".equals(type)) {
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                clipboard.setPrimaryClip(ClipData.newPlainText("NeveGram plugin", value));
+                Toast.makeText(this, "Текст скопирован", Toast.LENGTH_SHORT).show();
+            } else if ("open_https".equals(type)) {
+                Uri uri = Uri.parse(value);
+                if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
+                    throw new IllegalArgumentException("Разрешены только HTTPS-ссылки");
+                }
+                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+            } else if ("toggle_setting".equals(type)) {
+                String key = action.getString("key");
+                SharedPreferences prefs = getSharedPreferences("nevegram_plugin_settings", MODE_PRIVATE);
+                boolean enabled = !prefs.getBoolean(key, false);
+                prefs.edit().putBoolean(key, enabled).apply();
+                Toast.makeText(this, action.optString("label", key) + ": " + (enabled ? "включено" : "выключено"), Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "Ошибка действия: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void refreshList() {
@@ -154,6 +207,17 @@ public class NeveGramPluginCenterActivity extends Activity {
                 description.setText(item.optString("description", "Без описания"));
                 description.setTextSize(13);
                 row.addView(description);
+                JSONArray actions = item.optJSONArray("actions");
+                if (actions != null) {
+                    for (int i = 0; i < actions.length(); i++) {
+                        JSONObject action = actions.optJSONObject(i);
+                        if (action == null) continue;
+                        Button run = new Button(this);
+                        run.setText(action.optString("label", "Запустить"));
+                        run.setOnClickListener(v -> runPluginAction(action));
+                        row.addView(run);
+                    }
+                }
                 Button remove = new Button(this);
                 remove.setText("Удалить из каталога");
                 remove.setOnClickListener(v -> {
