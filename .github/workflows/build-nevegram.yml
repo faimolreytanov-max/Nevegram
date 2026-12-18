@@ -42,7 +42,7 @@ jobs:
       - name: Install system build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake ninja-build yasm patch python3
+          sudo apt-get install -y build-essential cmake ninja-build yasm patch python3 python3-pil
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -78,7 +78,7 @@ jobs:
           APP_ID: ${{ secrets.TELEGRAM_API_ID }}
           APP_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
-          python3 scripts/brand-source.py Telegram-FOSS
+          python3 scripts/brand-source.py Telegram-FOSS assets/nevegram-icon.jpg
           printf 'APP_ID = %s\nAPP_HASH = %s\n' "$APP_ID" "$APP_HASH" > Telegram-FOSS/API_KEYS
 
       - name: Build native libraries
