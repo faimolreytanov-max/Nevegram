@@ -63,7 +63,7 @@ with Image.open(icon_path) as source:
     for density, size in (("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)):
         folder = res / f"mipmap-{density}"
         folder.mkdir(parents=True, exist_ok=True)
-        resized = image.resize((size, size), Image.Resampling.LANCZOS)
+        resampling = getattr(Image, "Resampling", Image)\n        resized = image.resize((size, size), resampling.LANCZOS)
         resized.save(folder / "ic_launcher.png", format="PNG", optimize=True)
         resized.save(folder / "ic_launcher_round.png", format="PNG", optimize=True)
 
